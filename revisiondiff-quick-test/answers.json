@@ -1,0 +1,21 @@
+{
+  "date_extension": {
+    "changes": [
+      {
+        "field": "due",
+        "before": "2026-12-01",
+        "after": "2026-12-07"
+      }
+    ],
+    "needs_review": []
+  },
+  "unknown_before": {
+    "changes": [],
+    "needs_review": [
+      "evidence"
+    ]
+  },
+  "field_added": {
+    "error": "FIELD_SET_MISMATCH"
+  }
+}
