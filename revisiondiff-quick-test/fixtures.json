@@ -1,0 +1,27 @@
+{
+  "date_extension": {
+    "before": {
+      "due": "2026-12-01"
+    },
+    "after": {
+      "due": "2026-12-07"
+    }
+  },
+  "unknown_before": {
+    "before": {
+      "evidence": null
+    },
+    "after": {
+      "evidence": "signed"
+    }
+  },
+  "field_added": {
+    "before": {
+      "due": "2026-12-01"
+    },
+    "after": {
+      "due": "2026-12-01",
+      "owner": null
+    }
+  }
+}
