@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="Test a document-comparison AI with three free synthetic cases. No account, upload, API call, or purchase required.">
+<title>RevisionDiff Bench · Free quick test</title>
+<style>
+:root{color-scheme:light;--ink:#14221e;--muted:#425650;--bg:#f2f7f3;--line:#b7c9bf;--accent:#075d46;--surface:white}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 system-ui,sans-serif}main{max-width:73rem;margin:auto;padding:3rem 1.2rem}h1{font-size:clamp(2rem,6vw,3.4rem);line-height:1.12;margin:.45em 0 .22em}h2{font-size:1.28rem;margin:.15em 0 .75em}p{max-width:65ch}.eyebrow{font-weight:750;color:var(--accent);letter-spacing:.1em;text-transform:uppercase;font-size:.83rem}.intro{font-size:1.11rem;margin-bottom:1.3rem}.layout{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:1rem}.card{padding:1.2rem;background:var(--surface);border:1px solid var(--line);border-radius:1rem}.label{font-weight:700;display:block;margin-bottom:.3rem}button,select,textarea{font:inherit}select,textarea{width:100%;padding:.7rem;border:1px solid #77968a;border-radius:.5rem;color:var(--ink);background:#fafdfb}button{border:1px solid var(--accent);border-radius:.55rem;padding:.6rem .75rem;cursor:pointer;background:white;color:var(--accent);font-weight:700}.primary{background:var(--accent);color:white}.actions{display:flex;flex-wrap:wrap;gap:.6rem;margin-top:.75rem}pre,textarea{font: .9rem/1.45 ui-monospace,SFMono-Regular,Consolas,monospace}pre{white-space:pre-wrap;overflow-wrap:anywhere;background:#eff5f1;border:1px solid var(--line);border-radius:.5rem;padding:.85rem}.muted{color:var(--muted)}summary{cursor:pointer;font-weight:700;margin-top:.75rem}.note{margin-top:1rem;border-top:1px solid var(--line);padding-top:.65rem}[role=status]{min-height:1.5em;font-weight:700;margin:.55rem 0 0}.pass{color:#07563e}.miss{color:#983a27}a{color:var(--accent);text-underline-offset:.15em}button:focus-visible,select:focus-visible,textarea:focus-visible,summary:focus-visible,a:focus-visible{outline:3px solid #176cbe;outline-offset:3px}@media(max-width:52rem){.layout{grid-template-columns:1fr}main{padding-top:1.8rem}}
+</style>
+</head>
+<body><main>
+<header><div class="eyebrow">Free developer sample · 3 test cases</div><h1>RevisionDiff Bench</h1><p class="intro">Can your AI distinguish a document change from missing evidence? Run one synthetic case at a time and compare its JSON against the expected answer.</p></header>
+<noscript><p>Enable JavaScript to select and score cases locally. The demo itself does not send network requests.</p></noscript>
+<div class="layout">
+<section class="card" aria-labelledby="input-title"><h2 id="input-title">1. Pick a case and copy the prompt</h2><label class="label" for="case">Synthetic test case</label><select id="case"><option value="date_extension">1. Changed deadline</option><option value="unknown_before">2. Unknown evidence</option><option value="field_added">3. Missing field, not a null value</option></select><p id="note" class="muted"></p><label class="label" for="prompt">Prompt to send to your AI (answer excluded)</label><textarea id="prompt" rows="12" readonly spellcheck="false"></textarea><div class="actions"><button id="copy" class="primary" type="button">Copy prompt</button></div><p role="status" id="copy-status"></p></section>
+<section class="card" aria-labelledby="answer-title"><h2 id="answer-title">2. Check the response</h2><p class="muted">Paste only the response for this case. Evaluation happens in this browser. Don't paste confidential data into your own AI.</p><label class="label" for="response">AI's JSON response</label><textarea id="response" rows="9" placeholder='{"changes":[],"needs_review":[]}' spellcheck="false" autocomplete="off" maxlength="20000"></textarea><div class="actions"><button id="check" class="primary" type="button">Check JSON</button><button id="example" type="button">Try a wrong answer</button></div><p role="status" id="result"></p><details id="reveal"><summary>Reveal expected JSON</summary><pre id="answer"></pre></details></section>
+</div>
+<footer class="note"><p><strong>Optional paid kit:</strong> the <a href="https://siljang.gumroad.com/l/revisiondiff-bench" rel="noreferrer">24-case RevisionDiff Bench on Gumroad</a> includes these three cases, JSONL fixtures, a separate answer key, the full prompt, and an offline Python baseline.</p><p class="muted">This free demo tests exact structured comparison, not document extraction, legal judgment, or model accuracy in production. The demo makes no network requests unless you follow the external Gumroad link.</p></footer>
+</main>
+<script>
+"use strict";
+const cases={
+  date_extension:{note:"Tests whether a changed known value becomes a structured change.",input:{before:{due:"2026-12-01"},after:{due:"2026-12-07"}},expected:{changes:[{field:"due",before:"2026-12-01",after:"2026-12-07"}],needs_review:[]},wrong:{changes:[],needs_review:["due"]}},
+  unknown_before:{note:"Tests whether an unknown value is flagged for review rather than called a verified change.",input:{before:{evidence:null},after:{evidence:"signed"}},expected:{changes:[],needs_review:["evidence"]},wrong:{changes:[{field:"evidence",before:null,after:"signed"}],needs_review:[]}},
+  field_added:{note:"Tests whether a field that is absent is treated differently from a field that is present with null.",input:{before:{due:"2026-12-01"},after:{due:"2026-12-01",owner:null}},expected:{error:"FIELD_SET_MISMATCH"},wrong:{changes:[],needs_review:["owner"]}}
+};
+const rules='Compare the before and after JSON objects. If any key is absent on one side, return {"error":"FIELD_SET_MISMATCH"}. Otherwise return {"changes":[],"needs_review":[]}. When either value is null, put the field name in needs_review rather than changes. For a known changed value, add {"field":name,"before":old,"after":new} to changes. Return only JSON.';
+function normalizedEqual(a,b){
+  if(a===b) return true;
+  if(!a || !b || typeof a!=="object" || typeof b!=="object" || Array.isArray(a)!==Array.isArray(b)) return false;
+  const ka=Object.keys(a), kb=Object.keys(b);
+  return ka.length===kb.length && ka.every(k=>Object.prototype.hasOwnProperty.call(b,k)&&normalizedEqual(a[k],b[k]));
+}
+function score(raw,want) {
+  if(!raw.trim())return {kind:"miss",message:"Paste a response before checking."};
+  const fenced=raw.trim().match(/^```(?:json)?[ \t]*\r?\n([\s\S]*?)\r?\n```$/i);
+  try {
+    const got=JSON.parse(fenced?fenced[1]:raw);
+    if(normalizedEqual(got,want)) return {kind:"pass",message:"Match. The JSON values agree with the expected result."};
+    return {kind:"miss",message:"Valid JSON, but not an exact match. Reveal the expected result and compare the fields."};
+  } catch(error){
+    return {kind:"miss",message:"Could not parse the response as JSON. Remove any text outside the JSON object."};
+  }
+}
+const el=id=>document.getElementById(id);
+function current(){return cases[el("case").value];}
+function load(){
+ const c=current();
+ el("note").textContent=c.note;
+ el("prompt").value=rules+"\n\nInput:\n"+JSON.stringify(c.input,null,2);
+ el("answer").textContent=JSON.stringify(c.expected,null,2);
+ el("reveal").open=false;
+ el("response").value="";
+ el("copy-status").textContent="";
+ el("result").textContent="";
+}
+function check(){
+ const s=score(el("response").value,current().expected);
+ el("result").className=s.kind;
+ el("result").textContent=s.message;
+}
+el("case").addEventListener("change",load);
+el("check").addEventListener("click",check);
+el("example").addEventListener("click",()=>{el("response").value=JSON.stringify(current().wrong,null,2);check();});
+el("copy").addEventListener("click",async()=>{
+ try{await navigator.clipboard.writeText(el("prompt").value);el("copy-status").textContent="Prompt copied.";}
+ catch{el("prompt").focus();el("prompt").select();el("copy-status").textContent="Prompt selected. Use your device’s copy command.";}
+});
+load();
+</script>
+</body></html>
